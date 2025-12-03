@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Транслитерация от кирилица на латиница (ISO 9:1995)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font for better readability of diacritics */
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+        .output-field {
+            line-height: 1.5;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#1e40af',
+                        'secondary-blue': '#60a5fa',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 flex flex-col items-center p-4">
+
+    <div class="w-full max-w-4xl bg-white shadow-xl rounded-xl p-8 space-y-6">
+        <h1 class="text-3xl font-extrabold text-gray-800 text-center border-b pb-3 mb-4">
+            Cyrillic-to-Latin Transliteration
+        </h1>
+        <p class="text-center text-sm text-gray-500 mb-6">
+            Uses the strict, reversible ISO 9:1995 standard for transliteration. The text is transliterated automatically as you type.
+        </p>
+
+        <!-- Input Field -->
+        <div>
+            <label for="cyrillic-input" class="block text-lg font-medium text-gray-700 mb-2">
+                Input (Cyrillic)
+            </label>
+            <textarea
+                id="cyrillic-input"
+                rows="6"
+                placeholder="Например: Република България, порыв, Врање..."
+                class="w-full p-4 border-2 border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 resize-none text-base"
+                oninput="transliterate()"
+            ></textarea>
+        </div>
+
+        <!-- Clear Button -->
+        <div class="flex justify-end">
+            <button
+                id="clear-btn"
+                class="w-full sm:w-auto px-6 py-3 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-100 transition duration-150"
+                onclick="clearFields()"
+            >
+                Clear Fields
+            </button>
+        </div>
+
+        <!-- Output Field -->
+        <div>
+            <label for="latin-output" class="block text-lg font-medium text-gray-700 mb-2">
+                Output (Latin - ISO 9:1995)
+            </label>
+            <textarea
+                id="latin-output"
+                rows="6"
+                readonly
+                placeholder="The transliteration will appear here automatically."
+                class="output-field w-full p-4 border-2 border-gray-300 bg-gray-100 rounded-lg text-base text-gray-800"
+            ></textarea>
+        </div>
+        
+        <!-- Copy Button -->
+        <div class="flex justify-end pt-2">
+            <button
+                id="copy-btn"
+                class="px-4 py-2 border border-secondary-blue rounded-lg shadow-sm text-sm font-medium text-secondary-blue bg-white hover:bg-blue-50 transition duration-150"
+                onclick="copyOutput()"
+            >
+                Copy Output
+            </button>
+        </div>
+        <div id="message-box" class="text-sm text-green-600 font-semibold text-center hidden p-2 border border-green-200 bg-green-50 rounded-lg"></div>
+
+    </div>
+
+    <script>
+        // ISO 9:1995 single-character transliteration map
+        const ISO_9_1995_MAP = {
+            // Basic Cyrillic
+            'а': 'a',  'А': 'A',
+            'б': 'b',  'Б': 'B',
+            'в': 'v',  'В': 'V',
+            'г': 'g',  'Г': 'G',
+            'д': 'd',  'Д': 'D',
+            'е': 'e',  'Е': 'E',
+            'ё': 'ë',  'Ё': 'Ë',
+            'ж': 'ž',  'Ж': 'Ž',
+            'з': 'z',  'З': 'Z',
+            'и': 'i',  'И': 'I',
+            'й': 'j',  'Й': 'J',
+            'к': 'k',  'К': 'K',
+            'л': 'l',  'Л': 'L',
+            'м': 'm',  'М': 'M',
+            'н': 'n',  'Н': 'N',
+            'о': 'o',  'О': 'O',
+            'п': 'p',  'П': 'P',
+            'р': 'r',  'Р': 'R',
+            'с': 's',  'С': 'S',
+            'т': 't',  'Т': 'T',
+            'у': 'u',  'У': 'U',
+            'ф': 'f',  'Ф': 'F',
+            'х': 'h',  'Х': 'H',
+            'ц': 'c',  'Ц': 'C',
+            'ч': 'č',  'Ч': 'Č',
+            'ш': 'š',  'Ш': 'Š',
+            'щ': 'ŝ',  'Щ': 'Ŝ',
+            'ъ': 'ʺ',  'Ъ': 'ʺ',
+            'ы': 'y',  'Ы': 'Y',
+            'ь': 'ʹ',  'Ь': 'ʹ',
+            'э': 'è',  'Э': 'È',
+            'ю': 'û',  'Ю': 'Û',
+            'я': 'â',  'Я': 'Â',
+
+            // Ukrainian
+            'є': 'ê',  'Є': 'Ê',
+            'ї': 'ï',  'Ї': 'Ï',
+            'і': 'ì',  'І': 'Ì', // ISO 9 uses Ì/ì
+            'ґ': 'g̀', 'Ґ': 'G̀',
+
+            // Belarusian
+            'ў': 'ŭ',  'Ў': 'Ŭ',
+
+            // Serbian & Macedonian
+            'ђ': 'đ',  'Ђ': 'Đ',
+            'ј': 'ǰ',  'Ј': 'J̌',
+            'љ': 'l̂',  'Љ': 'L̂',
+            'њ': 'n̂',  'Њ': 'N̂',
+            'ћ': 'ć',  'Ћ': 'Ć',
+            'џ': 'd̂',  'Џ': 'D̂',
+            'ѓ': 'ǵ',  'Ѓ': 'Ǵ',
+            'ќ': 'ḱ',  'Ќ': 'Ḱ',
+            'ѕ': 'ẑ',  'Ѕ': 'Ẑ',
+
+            // Historical letters
+            'Ѣ': 'Ě',  'ѣ': 'ě',
+            'Ѫ': 'Ǎ',  'ѫ': 'ǎ',
+            'Ѳ': 'F̀',  'ѳ': 'f̀',
+            'Ѵ': 'Ỳ',  'ѵ': 'ỳ',
+
+            // Extended Cyrillic (single-codepoint forms)
+
+            // Variants of A
+            'Ӑ': 'Ă',  'ӑ': 'ă',
+            'Ӓ': 'Ä',  'ӓ': 'ä',
+            'Ӕ': 'Æ',  'ӕ': 'æ',
+
+            // G/H variants
+            'Ғ': 'Ġ',  'ғ': 'ġ',
+            'Ҕ': 'Ğ',  'ҕ': 'ğ',
+            'Һ': 'Ḥ',  'һ': 'ḥ',
+
+            // E variants
+            'Ӗ': 'Ĕ',  'ӗ': 'ĕ',
+
+            // Z / Ž variants
+            'Җ': 'Ž̦', 'җ': 'ž̦',
+            'Ӝ': 'Z̄', 'ӝ': 'z̄',
+            'Ӂ': 'Z̆', 'ӂ': 'z̆',
+            'Ӟ': 'Z̈', 'ӟ': 'z̈',
+            'Ӡ': 'Ź',  'ӡ': 'ź',
+            'Ѕ': 'Ẑ',  'ѕ': 'ẑ',
+
+            // I variants
+            'Ӣ': 'Ī',  'ӣ': 'ī',
+            'Ӥ': 'Î',  'ӥ': 'î',
+
+            // K/Q variants
+            'Ӄ': 'Ḳ',  'ӄ': 'ḳ',
+            'Ҝ': 'K̂', 'ҝ': 'k̂',
+            'Ҡ': 'Ǩ',  'ҡ': 'ǩ',
+            'Ҟ': 'K̄', ' ҟ': 'k̄',
+            'Қ': 'K̦', 'қ': 'k̦',
+            'Ԛ': 'Q',  'ԛ': 'q',
+
+            // L variants
+            'Ԡ': 'L̦', 'ԡ': 'l̦',
+
+            // N variants
+            'Ң': 'N̦', 'ң': 'n̦',
+            'Ӊ': 'Ṇ',  'ӊ': 'ṇ',
+            'Ҥ': 'Ṅ',  'ҥ': 'ṅ',
+            'Ԋ': 'Ǹ',  'ԋ': 'ǹ',
+            'Ԣ': 'Ń',  'ԣ': 'ń',
+            'Ӈ': 'Ň',  'ӈ': 'ň',
+
+            // O variants
+            'Ӧ': 'Ö',  'ӧ': 'ö',
+            'Ө': 'Ô',  'ө': 'ô',
+            'Ӫ': 'Ő',  'ӫ': 'ő',
+            'Ҩ': 'Ò',  'ҩ': 'ò',
+
+            // P variants
+            'Ҧ': 'Ṕ',  'ҧ': 'ṕ',
+            'Ԥ': 'P̀', 'ԥ': 'p̀',
+
+            // S/T variants
+            'Ҫ': 'Ș',  'ҫ': 'ș',
+            'Ԏ': 'T̀', 'ԏ': 't̀',
+            'Ҭ': 'Ț',  'ҭ': 'ț',
+
+            // U/Y/W variants
+            'Ӱ': 'Ü',  'ӱ': 'ü',
+            'Ӯ': 'Ū',  'ӯ': 'ū',
+            'Ӳ': 'Ű',  'ӳ': 'ű',
+            'Ү': 'Ù',  'ү': 'ù',
+            'Ұ': 'U̇', 'ұ': 'u̇',
+            'Ԝ': 'W',  'ԝ': 'w',
+            'Ӹ': 'Ÿ',  'ӹ': 'ÿ',
+
+            // H variants
+            'Ҳ': 'H̦', 'ҳ': 'h̦',
+
+            // C/Č variants (TS/CH clusters)
+            'Ҵ': 'C̄', 'ҵ': 'c̄',
+            'Ҷ': 'C̦', 'ҷ': 'c̦',
+            'Ӌ': 'C̣', 'ӌ': 'c̣',
+            'Ӵ': 'C̈', 'ӵ': 'c̈',
+            'Ҹ': 'Ĉ',  'ҹ': 'ĉ',
+            'Ҽ': 'C̆', 'ҽ': 'c̆',
+            'Ҿ': 'C̨̆','ҿ': 'c̨̆',
+
+            // Schwa-type vowels
+            'Ә': 'A̋', 'ә': 'a̋',
+            'Ӛ': 'À',  'ӛ': 'à',
+
+            // Palochka
+            'Ӏ': '‡'
+        };
+
+        // Multi-codepoint Cyrillic sequences from ISO 9:1995 (letter + combining mark(s))
+        const ISO_9_1995_SEQUENCE_MAP = {
+            'Ӓ̄': 'Ạ̈', 'ӓ̄': 'ạ̈',
+            'А̄': 'Ā',  'а̄': 'ā',
+            'А́': 'Á',  'а́': 'á',
+            'А̊': 'Å',  'а̊': 'å',
+            'И́': 'Í',  'и́': 'í',
+            'І̄': 'Ǐ',  'і̄': 'ǐ',
+            'Ј̵': 'J́',  'ј̵': 'j́',
+            'К̨': 'K̀',  'к̨': 'k̀',
+            'Н̄': 'N̄',  'н̄': 'n̄',
+            'Ӧ̄': 'Ọ̈',  'о̄̈': 'ọ̈',
+            'О́': 'Ó',  'о́': 'ó',
+            'О̄': 'Ō',  'о̄': 'ō',
+            'С̀': 'S̀',  'с̀': 's̀',
+            'Т̌': 'Ť',  'т̌': 'ť',
+            'У́': 'Ú',  'у́': 'ú',
+            'Ӱ̄': 'Ụ̈', 'ӱ̄': 'ụ̈',
+            'Ы̄': 'Ȳ',  'ы̄': 'ȳ',
+            'Ю̄': 'Û̄', 'ю̄': 'û̄',
+            'Ч̀': 'C̀',  'ч̀': 'c̀'
+        };
+
+        const inputField = document.getElementById('cyrillic-input');
+        const outputField = document.getElementById('latin-output');
+        const messageBox = document.getElementById('message-box');
+        
+        // --- Core Transliteration Logic ---
+        function transliterate() {
+            const text = inputField.value;
+            let result = '';
+            let i = 0;
+
+            while (i < text.length) {
+                let handled = false;
+
+                // Try 3-character sequences (for things like "о̄̈")
+                if (i + 3 <= text.length) {
+                    const three = text.slice(i, i + 3);
+                    if (ISO_9_1995_SEQUENCE_MAP.hasOwnProperty(three)) {
+                        result += ISO_9_1995_SEQUENCE_MAP[three];
+                        i += 3;
+                        handled = true;
+                    }
+                }
+
+                // Try 2-character sequences (letter + one combining mark)
+                if (!handled && i + 2 <= text.length) {
+                    const two = text.slice(i, i + 2);
+                    if (ISO_9_1995_SEQUENCE_MAP.hasOwnProperty(two)) {
+                        result += ISO_9_1995_SEQUENCE_MAP[two];
+                        i += 2;
+                        handled = true;
+                    }
+                }
+
+                // Fallback: single-character mapping or passthrough
+                if (!handled) {
+                    const ch = text[i];
+                    if (ISO_9_1995_MAP.hasOwnProperty(ch)) {
+                        result += ISO_9_1995_MAP[ch];
+                    } else {
+                        result += ch;
+                    }
+                    i++;
+                }
+            }
+
+            outputField.value = result;
+            hideMessage();
+        }
+
+        // --- Utility Functions ---
+
+        function clearFields() {
+            inputField.value = '';
+            outputField.value = '';
+            hideMessage();
+            inputField.focus();
+        }
+
+        function copyOutput() {
+            const textToCopy = outputField.value;
+            if (textToCopy.length === 0) {
+                showMessage("The output field is empty. Nothing to copy.", 'red');
+                return;
+            }
+
+            try {
+                outputField.select();
+                document.execCommand('copy');
+                showMessage("Output copied to clipboard!", 'green');
+            } catch (err) {
+                console.error('Failed to copy text: ', err);
+                showMessage("Error: Could not copy text. Please select and copy manually.", 'red');
+            }
+        }
+
+        function showMessage(message, type) {
+            messageBox.textContent = message;
+            messageBox.className = 'text-sm font-semibold text-center p-2 rounded-lg block transition duration-300';
+
+            if (type === 'green') {
+                messageBox.classList.add('text-green-600', 'border-green-200', 'bg-green-50');
+            } else if (type === 'red') {
+                messageBox.classList.add('text-red-600', 'border-red-200', 'bg-red-50');
+            }
+            
+            setTimeout(hideMessage, 3000);
+        }
+
+        function hideMessage() {
+            messageBox.textContent = '';
+            messageBox.classList.add('hidden');
+        }
+
+        // Initialize by focusing the input
+        window.onload = () => {
+            inputField.focus();
+        };
+    </script>
+</body>
+</html>
